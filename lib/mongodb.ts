@@ -1,8 +1,6 @@
 import mongoose from "mongoose";
 
-const MONGODB_URI =
-  process.env.MONGODB_URI ||
-  "mongodb+srv://teepukhan729:XcAg7Q6LZwFp2jOE@friendfy.vk41i.mongodb.net/momcare?retryWrites=true&w=majority&appName=peopulse";
+const MONGODB_URI = process.env.MONGODB_URI ||"";
 
 export interface SugarReadingType {
   _id: string;

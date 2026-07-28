@@ -21,8 +21,8 @@ interface InsulinType {
 
 interface InsulinLog {
   _id: string;
-  insulinTypeId: InsulinType | string; // populated or raw id
-  insulinName: string; // snapshot fallback
+  insulinTypeId: InsulinType | string;
+  insulinName: string;
   units: number;
   takenAt: string;
   note: string;
@@ -32,29 +32,27 @@ interface Reading {
   _id: string;
   value: number;
   timing: string;
-  insulinLogId?: InsulinLog | string | null; // populated or raw id
-  insulinName?: string; // snapshot
+  insulinLogId?: InsulinLog | string | null;
+  insulinName?: string;
   insulinUnits?: number;
   insulinTakenAt?: string;
   note: string;
   measuredAt: string;
 }
 
-// Get live insulin label from a populated InsulinLog
 const getLogLabel = (log: InsulinLog): string => {
   if (log.insulinTypeId && typeof log.insulinTypeId === "object") {
     const t = log.insulinTypeId as InsulinType;
     return `${t.name} ${t.units}u`;
   }
-  return log.insulinName; // snapshot fallback
+  return log.insulinName;
 };
 
-// Get insulin info from a reading (populated insulinLogId)
 const getReadingInsulinLabel = (r: Reading): string | null => {
   if (!r.insulinLogId) return null;
   if (typeof r.insulinLogId === "object")
     return getLogLabel(r.insulinLogId as InsulinLog);
-  return r.insulinName || null; // fallback snapshot
+  return r.insulinName || null;
 };
 
 const getReadingInsulinTakenAt = (r: Reading): string | null => {
@@ -77,7 +75,7 @@ const getDelta = (readings: Reading[], index: number) => {
 
 const insulinGap = (takenAt: string, measuredAt: string): string => {
   const mins = Math.round(
-    (new Date(measuredAt).getTime() - new Date(takenAt).getTime()) / 60000,
+    (new Date(measuredAt).getTime() - new Date(takenAt).getTime()) / 60000
   );
   if (mins < 0) return `${Math.abs(mins)}m before insulin`;
   if (mins < 60) return `${mins}m after insulin`;
@@ -87,7 +85,8 @@ const insulinGap = (takenAt: string, measuredAt: string): string => {
 };
 
 export default function SugarTab() {
-  const { fetchSugarReadings, fetchRecentInsulinLogs, sugarLoaded } = useHealthStore();
+  const { fetchSugarReadings, fetchRecentInsulinLogs, sugarLoaded } =
+    useHealthStore();
   const [readings, setReadings] = useState<Reading[]>([]);
   const [recentLogs, setRecentLogs] = useState<InsulinLog[]>([]);
   const [loading, setLoading] = useState(!sugarLoaded);
@@ -105,12 +104,17 @@ export default function SugarTab() {
 
   const fetchReadings = async (force = false) => {
     await fetchSugarReadings(force);
-    setReadings(useHealthStore.getState().sugarReadings as unknown as Reading[]);
+    setReadings(
+      useHealthStore.getState().sugarReadings as unknown as Reading[]
+    );
     setLoading(false);
   };
+
   const fetchRecentLogs = async (force = false) => {
     await fetchRecentInsulinLogs(force);
-    setRecentLogs(useHealthStore.getState().recentInsulinLogs as unknown as InsulinLog[]);
+    setRecentLogs(
+      useHealthStore.getState().recentInsulinLogs as unknown as InsulinLog[]
+    );
   };
 
   useEffect(() => {
@@ -122,11 +126,12 @@ export default function SugarTab() {
     load();
   }, []);
 
+  // FIXED: Passed `true` as arguments to force live API re-fetch on click
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
-      // Dono functions ko parallel fetch karega fast reload ke liye
-      await Promise.all([fetchReadings(), fetchRecentLogs()]);
+      await Promise.all([fetchReadings(true), fetchRecentLogs(true)]);
+      setNow(Date.now());
     } catch (err) {
       console.error("Refresh failed:", err);
     } finally {
@@ -149,17 +154,16 @@ export default function SugarTab() {
     setEditingId(r._id);
     setValue(String(r.value));
     setTiming(r.timing);
-    // resolve insulinLogId to string id for the select
     let logId = "none";
     if (r.insulinLogId) {
-      logId = typeof r.insulinLogId === "object"
-        ? (r.insulinLogId as InsulinLog)._id
-        : r.insulinLogId;
+      logId =
+        typeof r.insulinLogId === "object"
+          ? (r.insulinLogId as InsulinLog)._id
+          : r.insulinLogId;
     }
     setSelectedLogId(logId);
     setNote(r.note);
 
-    // 👇 FIX: Isko dayjs local format mein set karein taaki timezone shift na ho (-5.30 hrs fix)
     if (r.measuredAt) {
       setMeasuredAt(dayjs(r.measuredAt).format("YYYY-MM-DDTHH:mm"));
     } else {
@@ -217,7 +221,7 @@ export default function SugarTab() {
 
   const buildPdfSections = async (
     from: dayjs.Dayjs,
-    to: dayjs.Dayjs,
+    to: dayjs.Dayjs
   ): Promise<PdfSection[]> => {
     const all: Reading[] = await (
       await fetch("/api/readings?limit=500")
@@ -267,9 +271,12 @@ export default function SugarTab() {
   const latestInsulinLabel = latest ? getReadingInsulinLabel(latest) : null;
   const latestTakenAt = latest ? getReadingInsulinTakenAt(latest) : null;
 
-  const avgValue = readings.length > 0 
-    ? Math.round(readings.reduce((sum, r) => sum + r.value, 0) / readings.length) 
-    : 0;
+  const avgValue =
+    readings.length > 0
+      ? Math.round(
+          readings.reduce((sum, r) => sum + r.value, 0) / readings.length
+        )
+      : 0;
 
   const sel: React.CSSProperties = {
     width: "100%",
@@ -454,8 +461,8 @@ export default function SugarTab() {
           + Add Reading
         </button>
 
-        {/* 👇 Added Refresh Button */}
         <button
+          type="button"
           onClick={handleRefresh}
           disabled={refreshing}
           style={{
@@ -545,7 +552,6 @@ export default function SugarTab() {
               </div>
             </div>
 
-            {/* Insulin log dropdown — last 24hrs, populated with live name */}
             <div>
               <label style={lbl}>
                 💉 Insulin Log (last 24hrs)
@@ -576,7 +582,7 @@ export default function SugarTab() {
                   {recentLogs.map((l) => {
                     const hoursAgo = now
                       ? Math.round(
-                          (now - new Date(l.takenAt).getTime()) / 3600000,
+                          (now - new Date(l.takenAt).getTime()) / 3600000
                         )
                       : 0;
                     const liveName = getLogLabel(l);
