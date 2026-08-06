@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { connectDB } from "@/lib/mongodb";
+import { connectDB, InsulinLogType } from "@/lib/mongodb";
 import Insulin from "@/models/Insulin";
 import InsulinLog from "@/models/InsulinLog";
 
@@ -22,7 +22,20 @@ export async function GET(req: NextRequest) {
           logs = logs.filter(l => new Date(l.takenAt).getTime() >= cutOff);
         }
         logs.sort((a, b) => new Date(b.takenAt).getTime() - new Date(a.takenAt).getTime());
-        return NextResponse.json(logs.slice(0, limit));
+
+        // In-Memory Mode me manual populate
+        const populatedLogs = logs.slice(0, limit).map(log => {
+          const typeIdStr = typeof log.insulinTypeId === "object" 
+            ? (log.insulinTypeId as any)._id 
+            : log.insulinTypeId;
+          const matchedType = global.inMemoryDb.insulinTypes.find(t => t._id === typeIdStr);
+          return {
+            ...log,
+            insulinTypeId: matchedType || log.insulinTypeId
+          };
+        });
+
+        return NextResponse.json(populatedLogs);
       }
 
       const onlyActive = req.nextUrl.searchParams.get("active") === "true";
@@ -43,7 +56,13 @@ export async function GET(req: NextRequest) {
       if (hours > 0) {
         filter.takenAt = { $gte: new Date(Date.now() - hours * 60 * 60 * 1000) };
       }
-      const logs = await InsulinLog.find(filter).sort({ takenAt: -1 }).limit(limit);
+
+      // MongoDB Populate Query
+      const logs = await InsulinLog.find(filter)
+        .populate("insulinTypeId")
+        .sort({ takenAt: -1 })
+        .limit(limit);
+
       return NextResponse.json(logs);
     }
 
@@ -64,7 +83,19 @@ export async function GET(req: NextRequest) {
         logs = logs.filter(l => new Date(l.takenAt).getTime() >= cutOff);
       }
       logs.sort((a, b) => new Date(b.takenAt).getTime() - new Date(a.takenAt).getTime());
-      return NextResponse.json(logs.slice(0, limit));
+
+      const populatedLogs = logs.slice(0, limit).map(log => {
+        const typeIdStr = typeof log.insulinTypeId === "object" 
+          ? (log.insulinTypeId as any)._id 
+          : log.insulinTypeId;
+        const matchedType = global.inMemoryDb.insulinTypes.find(t => t._id === typeIdStr);
+        return {
+          ...log,
+          insulinTypeId: matchedType || log.insulinTypeId
+        };
+      });
+
+      return NextResponse.json(populatedLogs);
     }
 
     const onlyActive = req.nextUrl.searchParams.get("active") === "true";
@@ -90,41 +121,49 @@ export async function POST(req: NextRequest) {
     await connectDB();
 
     if (global.isMongoOffline) {
-      if (type === "log") {
-        const insulin = global.inMemoryDb.insulinTypes.find(t => t._id === body.insulinTypeId);
-        if (!insulin) return NextResponse.json({ error: "Insulin type not found" }, { status: 404 });
-        const log = {
-          _id: "log-" + Date.now(),
-          insulinTypeId: insulin._id,
-          insulinName: `${insulin.name} ${insulin.units}u`,
-          units: insulin.units,
-          takenAt: body.takenAt,
-          note: body.note ?? "",
-          createdAt: new Date(),
-        };
-        global.inMemoryDb.insulinLogs.unshift(log);
-        return NextResponse.json(log, { status: 201 });
-      }
+        if (type === "log") {
+          const insulin = global.inMemoryDb.insulinTypes.find(t => t._id === body.insulinTypeId);
+          if (!insulin) return NextResponse.json({ error: "Insulin type not found" }, { status: 404 });
+          
+          const log: InsulinLogType = {
+            _id: "log-" + Date.now(),
+            insulinTypeId: insulin._id, // 👈 FIX: Pass only the string ID here
+            insulinName: `${insulin.name} ${insulin.units}u`,
+            units: insulin.units,
+            takenAt: new Date(body.takenAt),
+            note: body.note ?? "",
+            createdAt: new Date(),
+          };
+          
+          global.inMemoryDb.insulinLogs.unshift(log);
+          
+          // Response bhejte waqt frontend ki requirement ke hisab se populated format return karein
+          return NextResponse.json({
+            ...log,
+            insulinTypeId: insulin // Frontend ko populated object mil jaye
+          }, { status: 201 });
+        }
 
-      const insulin = {
-        _id: "ins-" + Date.now(),
-        ...body,
-        createdAt: new Date(),
-      };
-      global.inMemoryDb.insulinTypes.push(insulin);
-      return NextResponse.json(insulin, { status: 201 });
+    const insulin = {
+      _id: "ins-" + Date.now(),
+      ...body,
+      createdAt: new Date(),
+    };
+    global.inMemoryDb.insulinTypes.push(insulin);
+    return NextResponse.json(insulin, { status: 201 });
     }
 
     if (type === "log") {
       const insulin = await Insulin.findById(body.insulinTypeId);
       if (!insulin) return NextResponse.json({ error: "Insulin type not found" }, { status: 404 });
-      const log = await InsulinLog.create({
+      const createdLog = await InsulinLog.create({
         insulinTypeId: insulin._id,
         insulinName:   `${insulin.name} ${insulin.units}u`,
         units:         insulin.units,
         takenAt:       body.takenAt,
         note:          body.note ?? "",
       });
+      const log = await InsulinLog.findById(createdLog._id).populate("insulinTypeId");
       return NextResponse.json(log, { status: 201 });
     }
 
@@ -155,6 +194,7 @@ export async function PATCH(req: NextRequest) {
         if (updates.insulinTypeId) {
           const insulin = global.inMemoryDb.insulinTypes.find(t => t._id === updates.insulinTypeId);
           if (insulin) {
+            updated.insulinTypeId = insulin;
             updated.insulinName = `${insulin.name} ${insulin.units}u`;
             updated.units = insulin.units;
           }
@@ -179,7 +219,7 @@ export async function PATCH(req: NextRequest) {
           updates.units = insulin.units;
         }
       }
-      const updated = await InsulinLog.findByIdAndUpdate(id, updates, { new: true });
+      const updated = await InsulinLog.findByIdAndUpdate(id, updates, { new: true }).populate("insulinTypeId");
       return NextResponse.json(updated);
     }
 

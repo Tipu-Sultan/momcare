@@ -32,6 +32,14 @@ const getLogLabel = (log: InsulinLog): string => {
   return log.insulinName; // snapshot fallback
 };
 
+// Helper: get live units count from populated log
+const getLogUnits = (log: InsulinLog): number => {
+  if (log.insulinTypeId && typeof log.insulinTypeId === "object") {
+    return (log.insulinTypeId as InsulinType).units;
+  }
+  return log.units;
+};
+
 const TIMING_OPTIONS = [
   { value: "morning_1", label: "🌅 Morning (Before Breakfast)" },
   { value: "morning_2", label: "🌅 Morning (After Breakfast)" },
@@ -156,7 +164,9 @@ export default function InsulinTab() {
     }
     setShowTypeForm(false); setEditingType(null);
     setLoadT(true);
-    await fetchTypes(); setSavingType(false);
+    await fetchTypes(); 
+    await fetchLogs(); // Refresh logs as well to show live updated names
+    setSavingType(false);
   };
 
   const handleSaveLog = async () => {
@@ -178,7 +188,7 @@ export default function InsulinTab() {
     fetchTypes();
   };
   const handleDeleteType = async (id: string) => {
-    if (!confirm("Delete this insulin type? Past logs keep their data.")) return;
+    if (!confirm("Delete this insulin type? Past logs keep their snapshot data.")) return;
     await fetch("/api/insulin?type=types", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) });
     setLoadT(true);
     fetchTypes();
@@ -394,6 +404,7 @@ export default function InsulinTab() {
                     const isRecent = hoursAgo <= 24;
                     // Live name from populated ref, fallback to snapshot
                     const liveName = getLogLabel(l);
+                    const liveUnits = getLogUnits(l);
                     return (
                       <tr key={l._id} style={{ borderTop: "1px solid #f5f5f5", background: i % 2 === 0 ? "white" : "#fafafa" }}>
                         <td style={td}>
@@ -406,12 +417,16 @@ export default function InsulinTab() {
                         </td>
                         <td style={{ ...td, fontWeight: 600, color: ACCENT }}>
                           {liveName}
-                          {/* Show if name differs from snapshot (means it was renamed) */}
+                          {/* Show snapshot hint if live name differs */}
                           {liveName !== l.insulinName && (
                             <div style={{ fontSize: "0.7rem", color: "#9ca3af", fontWeight: 400 }}>was: {l.insulinName}</div>
                           )}
                         </td>
-                        <td style={td}><span style={{ background: AL, color: ACCENT, padding: "2px 10px", borderRadius: 8, fontWeight: 700 }}>{l.units}u</span></td>
+                        <td style={td}>
+                          <span style={{ background: AL, color: ACCENT, padding: "2px 10px", borderRadius: 8, fontWeight: 700 }}>
+                            {liveUnits}u
+                          </span>
+                        </td>
                         <td style={{ ...td, color: "#6b7280", fontStyle: "italic", fontSize: "0.82rem" }}>{l.note || "—"}</td>
                         <td style={td}>
                           <div style={{ display: "flex", gap: 6 }}>

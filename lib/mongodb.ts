@@ -37,7 +37,7 @@ export interface InsulinType {
 
 export interface InsulinLogType {
   _id: string;
-  insulinTypeId: string;
+  insulinTypeId: string | InsulinType;
   insulinName: string;
   units: number;
   takenAt: Date;

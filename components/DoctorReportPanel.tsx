@@ -4,6 +4,23 @@ import dayjs from "dayjs";
 import { useHealthStore } from "@/lib/store";
 import { exportToPdf, PdfSection } from "@/lib/pdfExport";
 import { FileDown, Calendar, CheckSquare, Square } from "lucide-react";
+import { InsulinLogType, InsulinType } from "@/lib/mongodb";
+
+// Helper: Extract Live Insulin Name & Units
+const getInsulinLabel = (
+  insulinTypeId: string | InsulinType | undefined,
+  fallbackName?: string,
+  typesList: InsulinType[] = []
+): string => {
+  if (insulinTypeId && typeof insulinTypeId === "object") {
+    return `${insulinTypeId.name} ${insulinTypeId.units}u`;
+  }
+  if (typeof insulinTypeId === "string") {
+    const matched = typesList.find(t => t._id === insulinTypeId);
+    if (matched) return `${matched.name} ${matched.units}u`;
+  }
+  return fallbackName || "None";
+};
 
 export default function DoctorReportPanel() {
   const [open, setOpen] = useState(false);
@@ -21,7 +38,7 @@ export default function DoctorReportPanel() {
   const [includeMeds, setIncludeMeds] = useState(true);
   const [includeWater, setIncludeWater] = useState(true);
 
-  const { sugarReadings, bpReadings, insulinLogs, thyroidReadings, medicineLogs, waterLogs } = useHealthStore();
+  const { sugarReadings, bpReadings, insulinLogs, insulinTypes, thyroidReadings, medicineLogs, waterLogs } = useHealthStore();
 
   const handlePreset = (days: number) => {
     if (days === 0) {
@@ -47,16 +64,18 @@ export default function DoctorReportPanel() {
           const m = dayjs(r.measuredAt);
           return m.isAfter(from) && m.isBefore(to);
         });
-        const rows = filtered.map(r => [
-          dayjs(r.measuredAt).format("DD-MMM-YYYY, hh:mm A"),
-          `${r.value} mg/dL`,
-          r.timing,
-          r.insulinName || "None",
-          r.note || ""
-        ]);
+        const rows = filtered.map(r => {
+          const readingWithDateTime = `${r.value} mg/dL\n${dayjs(r.measuredAt).format("DD MMM, hh:mm A")}`;
+          return [
+            readingWithDateTime,
+            r.timing,
+            getInsulinLabel(r.insulinLogId as any, r.insulinName, insulinTypes),
+            r.note || ""
+          ];
+        });
         sections.push({
           title: "BLOOD SUGAR / GLUCOSE LOGS",
-          headers: ["Date & Time", "Reading (mg/dL)", "Timing", "Insulin Active", "Note"],
+          headers: ["Reading & Date-Time", "Timing", "Insulin Active", "Note"],
           rows,
           accentRgb: [232, 86, 106] // rose
         });
@@ -64,19 +83,21 @@ export default function DoctorReportPanel() {
 
       // Filter and format Insulin Logs
       if (includeInsulin) {
-        const filtered = insulinLogs.filter(l => {
+        const filtered = (insulinLogs as unknown as InsulinLogType[]).filter(l => {
           const m = dayjs(l.takenAt);
           return m.isAfter(from) && m.isBefore(to);
         });
-        const rows = filtered.map(l => [
-          dayjs(l.takenAt).format("DD-MMM-YYYY, hh:mm A"),
-          l.insulinName,
-          `${l.units} Units`,
-          l.note || ""
-        ]);
+        const rows = filtered.map(l => {
+          const insulinWithDateTime = `${getInsulinLabel(l.insulinTypeId, l.insulinName, insulinTypes)}\n${dayjs(l.takenAt).format("DD MMM, hh:mm A")}`;
+          return [
+            insulinWithDateTime,
+            `${l.units} Units`,
+            l.note || ""
+          ];
+        });
         sections.push({
           title: "INSULIN ADMINISTRATION LOGS",
-          headers: ["Date & Time", "Insulin Type", "Dosage (Units)", "Note"],
+          headers: ["Insulin Type & Date-Time", "Dosage (Units)", "Note"],
           rows,
           accentRgb: [124, 58, 237] // violet
         });
@@ -88,15 +109,17 @@ export default function DoctorReportPanel() {
           const m = dayjs(r.measuredAt);
           return m.isAfter(from) && m.isBefore(to);
         });
-        const rows = filtered.map(r => [
-          dayjs(r.measuredAt).format("DD-MMM-YYYY, hh:mm A"),
-          `${r.systolic}/${r.diastolic} mmHg`,
-          r.pulse ? `${r.pulse} bpm` : "—",
-          r.note || ""
-        ]);
+        const rows = filtered.map(r => {
+          const bpWithDateTime = `${r.systolic}/${r.diastolic} mmHg\n${dayjs(r.measuredAt).format("DD MMM, hh:mm A")}`;
+          return [
+            bpWithDateTime,
+            r.pulse ? `${r.pulse} bpm` : "—",
+            r.note || ""
+          ];
+        });
         sections.push({
           title: "BLOOD PRESSURE & PULSE TRENDS",
-          headers: ["Date & Time", "Reading (Systolic/Diastolic)", "Pulse Rate", "Note"],
+          headers: ["Reading & Date-Time", "Pulse Rate", "Note"],
           rows,
           accentRgb: [45, 149, 150] // teal
         });
@@ -108,16 +131,18 @@ export default function DoctorReportPanel() {
           const m = dayjs(r.testedAt);
           return m.isAfter(from) && m.isBefore(to);
         });
-        const rows = filtered.map(r => [
-          dayjs(r.testedAt).format("DD-MMM-YYYY"),
-          `${r.tsh} mIU/L`,
-          r.t3 ? `${r.t3} pg/mL` : "—",
-          r.t4 ? `${r.t4} ng/dL` : "—",
-          r.note || ""
-        ]);
+        const rows = filtered.map(r => {
+          const tshWithDateTime = `${r.tsh} mIU/L\n${dayjs(r.testedAt).format("DD MMM")}`;
+          return [
+            tshWithDateTime,
+            r.t3 ? `${r.t3} pg/mL` : "—",
+            r.t4 ? `${r.t4} ng/dL` : "—",
+            r.note || ""
+          ];
+        });
         sections.push({
           title: "THYROID HORMONE LEVEL RECORDINGS",
-          headers: ["Test Date", "TSH Level", "T3 Level", "T4 Level", "Note"],
+          headers: ["TSH Level & Date", "T3 Level", "T4 Level", "Note"],
           rows,
           accentRgb: [245, 158, 11] // amber
         });
@@ -129,15 +154,17 @@ export default function DoctorReportPanel() {
           const m = dayjs(l.takenAt);
           return m.isAfter(from) && m.isBefore(to);
         });
-        const rows = filtered.map(l => [
-          dayjs(l.takenAt).format("DD-MMM-YYYY, hh:mm A"),
-          l.medicineName,
-          l.dosage,
-          l.note || ""
-        ]);
+        const rows = filtered.map(l => {
+          const medWithDateTime = `${l.medicineName}\n${dayjs(l.takenAt).format("DD MMM, hh:mm A")}`;
+          return [
+            medWithDateTime,
+            l.dosage,
+            l.note || ""
+          ];
+        });
         sections.push({
           title: "MEDICATION ADHERENCE INTAKE LOGS",
-          headers: ["Logged At", "Medicine Name", "Dosage Taken", "Note"],
+          headers: ["Medicine & Logged At", "Dosage Taken", "Note"],
           rows,
           accentRgb: [79, 70, 229] // indigo
         });
@@ -149,14 +176,16 @@ export default function DoctorReportPanel() {
           const m = dayjs(l.measuredAt);
           return m.isAfter(from) && m.isBefore(to);
         });
-        const rows = filtered.map(l => [
-          dayjs(l.measuredAt).format("DD-MMM-YYYY, hh:mm A"),
-          `${l.amount} ml`,
-          l.note || ""
-        ]);
+        const rows = filtered.map(l => {
+          const waterWithDateTime = `${l.amount} ml\n${dayjs(l.measuredAt).format("DD MMM, hh:mm A")}`;
+          return [
+            waterWithDateTime,
+            l.note || ""
+          ];
+        });
         sections.push({
           title: "HYDRATION & WATER INTAKE TRACKER",
-          headers: ["Intake Timestamp", "Amount Logged", "Note"],
+          headers: ["Amount Logged & Date-Time", "Note"],
           rows,
           accentRgb: [14, 165, 233] // sky
         });
