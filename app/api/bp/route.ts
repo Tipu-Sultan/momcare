@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongodb";
 import BPReading from "@/models/BPReading";
+import type { BPReadingType } from "@/lib/mongodb";
 
 export async function GET(req: NextRequest) {
   try {
@@ -36,10 +37,18 @@ export async function POST(req: NextRequest) {
     if ((body.systolic && !body.diastolic) || (!body.systolic && body.diastolic)) return NextResponse.json({ error: "Both systolic and diastolic are required together." }, { status: 400 });
     await connectDB();
     if (global.isMongoOffline) {
-      const reading = {
+      const now = new Date();
+      const reading: BPReadingType = {
         _id: "bp-" + Date.now(),
-        ...body,
-        createdAt: new Date(),
+        // BP values are zero when this record contains only oximeter data.
+        // SpO₂ and pulse can be saved without requiring a BP measurement.
+        systolic: body.systolic == null || body.systolic === "" ? 0 : Number(body.systolic),
+        diastolic: body.diastolic == null || body.diastolic === "" ? 0 : Number(body.diastolic),
+        pulse: body.pulse == null || body.pulse === "" ? undefined : Number(body.pulse),
+        spo2: body.spo2 == null || body.spo2 === "" ? null : Number(body.spo2),
+        note: typeof body.note === "string" ? body.note : "",
+        measuredAt: body.measuredAt ? new Date(body.measuredAt) : now,
+        createdAt: now,
       };
       global.inMemoryDb.bpReadings.unshift(reading);
       return NextResponse.json(reading, { status: 201 });
@@ -48,10 +57,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(reading, { status: 201 });
   } catch (err) {
     console.warn("BP POST error, falling back:", err);
-    const reading = {
+    const now = new Date();
+    const reading: BPReadingType = {
       _id: "bp-" + Date.now(),
-      ...body,
-      createdAt: new Date(),
+      systolic: body.systolic == null || body.systolic === "" ? 0 : Number(body.systolic),
+      diastolic: body.diastolic == null || body.diastolic === "" ? 0 : Number(body.diastolic),
+      pulse: body.pulse == null || body.pulse === "" ? undefined : Number(body.pulse),
+      spo2: body.spo2 == null || body.spo2 === "" ? null : Number(body.spo2),
+      note: typeof body.note === "string" ? body.note : "",
+      measuredAt: body.measuredAt ? new Date(body.measuredAt) : now,
+      createdAt: now,
     };
     global.inMemoryDb.bpReadings.unshift(reading);
     return NextResponse.json(reading, { status: 201 });
