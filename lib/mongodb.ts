@@ -15,6 +15,15 @@ export interface SugarReadingType {
   createdAt?: Date;
 }
 
+export interface SpO2ReadingType {
+  _id: string;
+  spo2: number;
+  pulseRate: number;
+  note?: string;
+  measuredAt: Date;
+  createdAt?: Date;
+}
+
 export interface BPReadingType {
   _id: string;
   systolic: number;
@@ -90,6 +99,7 @@ declare global {
   var inMemoryDb: {
     sugarReadings: SugarReadingType[];
     bpReadings: BPReadingType[];
+    spo2Readings: SpO2ReadingType[];
     insulinTypes: InsulinType[];
     insulinLogs: InsulinLogType[];
     thyroidReadings: ThyroidReadingType[];
@@ -124,6 +134,7 @@ if (!global.inMemoryDb) {
         createdAt: new Date(),
       }
     ],
+    spo2Readings: [],
     bpReadings: [
       {
         _id: "bp-init-1",
