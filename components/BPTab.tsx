@@ -9,7 +9,7 @@ import { PdfSection } from "@/lib/pdfExport";
 import { useHealthStore } from "@/lib/store";
 
 interface Reading {
-  _id: string; systolic: number; diastolic: number; pulse: number; note: string; measuredAt: string;
+  _id: string; systolic?: number | null; diastolic?: number | null; pulse: number; spo2?: number | null; note: string; measuredAt: string;
 }
 
 export default function BPTab() {
@@ -21,6 +21,7 @@ export default function BPTab() {
   const [sys, setSys] = useState("");
   const [dia, setDia] = useState("");
   const [pulse, setPulse] = useState("");
+  const [spo2, setSpo2] = useState("");
   const [note, setNote] = useState("");
   const [measuredAt, setMeasuredAt] = useState(formatInputDefault());
 
@@ -35,10 +36,13 @@ export default function BPTab() {
   }, []);
 
   const handleSubmit = async () => {
-    if (!sys || !dia) return alert("Please enter Systolic and Diastolic");
+    if ((!sys || !dia) && !spo2 && !pulse) return alert("Enter blood pressure, SpO₂, or pulse rate.");
+    if ((sys && !dia) || (!sys && dia)) return alert("Enter both systolic and diastolic values.");
+    if (spo2 && (toInt(spo2) < 50 || toInt(spo2) > 100)) return alert("SpO₂ must be between 50% and 100%.");
     setSaving(true);
-    await fetch("/api/bp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ systolic: toInt(sys), diastolic: toInt(dia), pulse: toInt(pulse), note, measuredAt: new Date(measuredAt) }) });
-    setSys(""); setDia(""); setPulse(""); setNote(""); setMeasuredAt(formatInputDefault()); setShowForm(false);
+    const response = await fetch("/api/bp", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ systolic: sys ? toInt(sys) : null, diastolic: dia ? toInt(dia) : null, pulse: pulse ? toInt(pulse) : 0, spo2: spo2 ? toInt(spo2) : null, note, measuredAt: new Date(measuredAt) }) });
+    if (!response.ok) { alert("Unable to save reading. Please try again."); setSaving(false); return; }
+    setSys(""); setDia(""); setPulse(""); setSpo2(""); setNote(""); setMeasuredAt(formatInputDefault()); setShowForm(false);
     setLoading(true);
     await fetchReadings(true); setSaving(false);
   };
@@ -54,20 +58,22 @@ export default function BPTab() {
     const all: Reading[] = await res.json();
     const filtered = all.filter(r => { const d = dayjs(r.measuredAt); return d.isAfter(from) && d.isBefore(to); });
     const rows = filtered.map(r => {
-      const s = bpStatus(r.systolic, r.diastolic);
-      return [formatDisplay(r.measuredAt), `${r.systolic}/${r.diastolic} mmHg`, r.pulse > 0 ? `${r.pulse} bpm` : "—", s.label, r.note || "—"];
+      const hasBp = Number(r.systolic) > 0 && Number(r.diastolic) > 0;
+      const s = hasBp ? bpStatus(Number(r.systolic), Number(r.diastolic)) : null;
+      return [formatDisplay(r.measuredAt), hasBp ? `${r.systolic}/${r.diastolic} mmHg` : "—", r.spo2 ? `${r.spo2}%` : "—", r.pulse > 0 ? `${r.pulse} bpm` : "—", s?.label || "—", r.note || "—"];
     });
-    return [{ title: "💓 Blood Pressure Readings", headers: ["Date & Time","BP (Sys/Dia)","Pulse","Status","Note"], rows, accentRgb: [45,149,150] }];
+    return [{ title: "💓 Blood Pressure Readings", headers: ["Date & Time","BP (Sys/Dia)","SpO₂","Pulse","Status","Note"], rows, accentRgb: [45,149,150] }];
   };
 
   const latest = readings[0];
-  const latestStatus = latest ? bpStatus(latest.systolic, latest.diastolic) : null;
+  const latestHasBp = !!latest && Number(latest.systolic) > 0 && Number(latest.diastolic) > 0;
+  const latestStatus = latestHasBp && latest ? bpStatus(Number(latest.systolic), Number(latest.diastolic)) : null;
 
   const avgSys = readings.length > 0
-    ? Math.round(readings.reduce((sum, r) => sum + r.systolic, 0) / readings.length)
+    ? Math.round(readings.filter(r => Number(r.systolic) > 0).reduce((sum, r) => sum + Number(r.systolic), 0) / Math.max(1, readings.filter(r => Number(r.systolic) > 0).length))
     : 0;
   const avgDia = readings.length > 0
-    ? Math.round(readings.reduce((sum, r) => sum + r.diastolic, 0) / readings.length)
+    ? Math.round(readings.filter(r => Number(r.diastolic) > 0).reduce((sum, r) => sum + Number(r.diastolic), 0) / Math.max(1, readings.filter(r => Number(r.diastolic) > 0).length))
     : 0;
 
   return (
@@ -84,13 +90,11 @@ export default function BPTab() {
               )}
             </p>
             <div style={{ display: "flex", alignItems: "baseline", gap: 6, marginTop: 4 }}>
-              <span style={{ fontFamily: "var(--font-display)", fontSize: "3rem", fontWeight: 700, color: latestStatus?.color }}>{latest.systolic}</span>
-              <span style={{ color: "#9ca3af", fontSize: "1.5rem" }}>/</span>
-              <span style={{ fontFamily: "var(--font-display)", fontSize: "2rem", fontWeight: 700, color: latestStatus?.color }}>{latest.diastolic}</span>
-              <span style={{ color: "#6b7280", fontSize: "0.9rem" }}>mmHg</span>
+              {latestHasBp ? <><span style={{ fontFamily: "var(--font-display)", fontSize: "3rem", fontWeight: 700, color: latestStatus?.color }}>{latest.systolic}</span><span style={{ color: "#9ca3af", fontSize: "1.5rem" }}>/</span><span style={{ fontFamily: "var(--font-display)", fontSize: "2rem", fontWeight: 700, color: latestStatus?.color }}>{latest.diastolic}</span><span style={{ color: "#6b7280", fontSize: "0.9rem" }}>mmHg</span></> : <span style={{ fontSize: "1rem", color: "#6b7280" }}>Vitals recorded</span>}
             </div>
             <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 4 }}>
-              <span style={{ background: latestStatus?.color + "20", color: latestStatus?.color, padding: "3px 10px", borderRadius: 20, fontSize: "0.78rem", fontWeight: 600 }}>{latestStatus?.label}</span>
+              {latestStatus && <span style={{ background: latestStatus.color + "20", color: latestStatus.color, padding: "3px 10px", borderRadius: 20, fontSize: "0.78rem", fontWeight: 600 }}>{latestStatus.label}</span>}
+              {latest.spo2 != null && <span style={{ color: "#0891b2", fontSize: "0.82rem", fontWeight: 700 }}>🫁 SpO₂ {latest.spo2}%</span>}
               {latest.pulse > 0 && <span style={{ color: "#9ca3af", fontSize: "0.78rem" }}>❤️ {latest.pulse} bpm</span>}
             </div>
           </div>
@@ -143,15 +147,15 @@ export default function BPTab() {
 
       {showForm && (
         <div style={{ background: "white", borderRadius: 20, padding: "1.5rem", marginBottom: "1.5rem", boxShadow: "0 4px 24px rgba(45,149,150,0.08)", border: "1px solid #e0f0f0" }}>
-          <h3 style={{ fontFamily: "var(--font-display)", marginBottom: "1.2rem", color: "#2d9596" }}>Record Blood Pressure</h3>
+          <h3 style={{ fontFamily: "var(--font-display)", marginBottom: "1.2rem", color: "#2d9596" }}>Record Blood Pressure & Oximeter Vitals</h3>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "1.2rem" }}>
-            {[{ label: "Systolic (mmHg) *", val: sys, set: setSys, ph: "e.g. 120" }, { label: "Diastolic (mmHg) *", val: dia, set: setDia, ph: "e.g. 80" }, { label: "Pulse (bpm)", val: pulse, set: setPulse, ph: "e.g. 72" }].map(f => (
+            {[{ label: "Systolic (mmHg)", val: sys, set: setSys, ph: "e.g. 120" }, { label: "Diastolic (mmHg)", val: dia, set: setDia, ph: "e.g. 80" }, { label: "Pulse Rate (BPM)", val: pulse, set: setPulse, ph: "e.g. 72" }, { label: "SpO₂ (%)", val: spo2, set: setSpo2, ph: "e.g. 98" }].map(f => (
               <div key={f.label}>
                 <label style={labelSt}>{f.label}</label>
                 <input type="text" inputMode="numeric" value={f.val} onChange={e => f.set(e.target.value)} placeholder={f.ph} style={inputSt} />
               </div>
             ))}
-            <DateTimePicker value={measuredAt} onChange={setMeasuredAt} label="Date & Time *" accentColor="#2d9596" />
+            <DateTimePicker value={measuredAt} onChange={setMeasuredAt} label="Date & Time" accentColor="#2d9596" />
             <div>
               <label style={labelSt}>Note</label>
               <input type="text" value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. After rest" style={inputSt} />
@@ -183,16 +187,18 @@ export default function BPTab() {
           : readings.length === 0 ? <div style={{ padding: "3rem", textAlign: "center", color: "#9ca3af" }}><div style={{ fontSize: "2rem", marginBottom: 8 }}>💓</div>No readings yet.</div>
           : <div style={{ overflowX: "auto" }}>
               <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                <thead><tr style={{ background: "#fafafa" }}>{["Date & Time","BP","Pulse","Status","Note",""].map(h => <th key={h} style={thSt}>{h}</th>)}</tr></thead>
+                <thead><tr style={{ background: "#fafafa" }}>{["Date & Time","BP","SpO₂","Pulse","Status","Note",""].map(h => <th key={h} style={thSt}>{h}</th>)}</tr></thead>
                 <tbody>
                   {readings.map((r, i) => {
-                    const s = bpStatus(r.systolic, r.diastolic);
+                    const hasBp = Number(r.systolic) > 0 && Number(r.diastolic) > 0;
+                    const s = hasBp ? bpStatus(Number(r.systolic), Number(r.diastolic)) : null;
                     return (
                       <tr key={r._id} style={{ borderTop: "1px solid #f5f5f5", background: i % 2 === 0 ? "white" : "#fafafa" }}>
                         <td style={tdSt}>{formatDisplay(r.measuredAt)}</td>
-                        <td style={{ ...tdSt, fontWeight: 700, color: s.color }}>{r.systolic}/{r.diastolic} <span style={{ fontWeight: 400, fontSize: "0.75rem", color: "#9ca3af" }}>mmHg</span></td>
+                        <td style={{ ...tdSt, fontWeight: 700, color: s?.color || "#6b7280" }}>{hasBp ? <>{r.systolic}/{r.diastolic} <span style={{ fontWeight: 400, fontSize: "0.75rem", color: "#9ca3af" }}>mmHg</span></> : "—"}</td>
+                        <td style={{ ...tdSt, color: r.spo2 != null ? "#0891b2" : "#6b7280", fontWeight: r.spo2 != null ? 700 : 400 }}>{r.spo2 != null ? `${r.spo2}%` : "—"}</td>
                         <td style={tdSt}>{r.pulse > 0 ? `${r.pulse} bpm` : "—"}</td>
-                        <td style={tdSt}><span style={{ background: s.color + "18", color: s.color, padding: "2px 8px", borderRadius: 6, fontSize: "0.78rem", fontWeight: 600 }}>{s.label}</span></td>
+                        <td style={tdSt}>{s ? <span style={{ background: s.color + "18", color: s.color, padding: "2px 8px", borderRadius: 6, fontSize: "0.78rem", fontWeight: 600 }}>{s.label}</span> : "—"}</td>
                         <td style={{ ...tdSt, color: "#6b7280", fontStyle: "italic", fontSize: "0.82rem" }}>{r.note || "—"}</td>
                         <td style={tdSt}><button onClick={() => handleDelete(r._id)} style={{ background: "none", border: "none", cursor: "pointer", color: "#d1d5db" }}>🗑️</button></td>
                       </tr>

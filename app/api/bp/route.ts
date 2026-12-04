@@ -26,8 +26,14 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  let body: Record<string, any> = {};
   try {
-    const body = await req.json();
+    body = await req.json();
+    const hasBp = Number(body.systolic) > 0 && Number(body.diastolic) > 0;
+    const hasOximeter = Number(body.spo2) >= 50 && Number(body.spo2) <= 100;
+    const hasPulse = Number(body.pulse) > 0;
+    if (!hasBp && !hasOximeter && !hasPulse) return NextResponse.json({ error: "At least one valid vital is required." }, { status: 400 });
+    if ((body.systolic && !body.diastolic) || (!body.systolic && body.diastolic)) return NextResponse.json({ error: "Both systolic and diastolic are required together." }, { status: 400 });
     await connectDB();
     if (global.isMongoOffline) {
       const reading = {
@@ -42,7 +48,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(reading, { status: 201 });
   } catch (err) {
     console.warn("BP POST error, falling back:", err);
-    const body = await req.json().catch(() => ({}));
     const reading = {
       _id: "bp-" + Date.now(),
       ...body,

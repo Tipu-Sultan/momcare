@@ -1,12 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useHealthStore } from "@/lib/store";
-import { AlertCircle, ShieldCheck, PhoneCall, Send, Volume2, ShieldAlert } from "lucide-react";
+import { AlertCircle, ShieldCheck, PhoneCall, Send, ShieldAlert } from "lucide-react";
 
 export default function CriticalAlertSystem() {
   const { sugarReadings, bpReadings, fetchSugarReadings, fetchBpReadings } = useHealthStore();
   const [showSosModal, setShowSosModal] = useState(false);
-  const [smsStatus, setSmsStatus] = useState<"idle" | "sending" | "sent">("idle");
 
   useEffect(() => {
     fetchSugarReadings();
@@ -98,13 +97,7 @@ export default function CriticalAlertSystem() {
     }
   };
 
-  const triggerSmsSimulation = () => {
-    setSmsStatus("sending");
-    playAlertSiren();
-    setTimeout(() => {
-      setSmsStatus("sent");
-    }, 1500);
-  };
+
 
   return (
     <div>
@@ -198,146 +191,34 @@ export default function CriticalAlertSystem() {
                 <h3 style={{ fontFamily: "var(--font-display)", fontWeight: 700, fontSize: "1.2rem" }}>SOS Emergency Control Panel</h3>
               </div>
               <button 
-                onClick={() => { setShowSosModal(false); setSmsStatus("idle"); }} 
+                onClick={() => setShowSosModal(false)} 
                 style={{ background: "rgba(0,0,0,0.15)", border: "none", color: "white", width: 30, height: 30, borderRadius: "50%", cursor: "pointer", fontWeight: "bold" }}
               >
                 ✕
               </button>
             </div>
 
-            {/* Modal Body */}
-            <div style={{ padding: "1.5rem" }} className="space-y-6">
-              
-              {/* Emergency Contacts Quick Dial */}
-              <div>
-                <p style={{ fontSize: "0.8rem", color: "#9ca3af", textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700, marginBottom: 8 }}>📞 Emergency Medical Contacts</p>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                  <a href="tel:102" style={{
-                    textDecoration: "none",
-                    background: "#fef2f2",
-                    border: "1.5px solid #fee2e2",
-                    borderRadius: 16,
-                    padding: "1rem",
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    gap: 6
-                  }}>
-                    <PhoneCall className="text-red-500" size={20} />
-                    <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "#991b1b" }}>Call Ambulance</span>
-                    <span style={{ fontSize: "0.72rem", color: "#6b7280" }}>102 / 108</span>
-                  </a>
-
-                  <a href="tel:+919876543210" style={{
-                    textDecoration: "none",
-                    background: "#f0fdf4",
-                    border: "1.5px solid #dcfce7",
-                    borderRadius: 16,
-                    padding: "1rem",
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    gap: 6
-                  }}>
-                    <PhoneCall className="text-emerald-600" size={20} />
-                    <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "#166534" }}>Dr. Verma (GP)</span>
-                    <span style={{ fontSize: "0.72rem", color: "#6b7280" }}>+91 98765 43210</span>
-                  </a>
+            {/* Modal Body: single configured emergency contact */}
+            <div style={{ padding: "1.5rem" }}>
+              <p style={{ fontSize: "0.78rem", color: "#9ca3af", textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700, marginBottom: 10 }}>
+                📞 Emergency Doctor Contact
+              </p>
+              <div style={{ background: "#fff7f7", border: "1px solid #fee2e2", borderRadius: 18, padding: "1.25rem", textAlign: "center" }}>
+                <div style={{ width: 54, height: 54, borderRadius: "50%", background: "#fee2e2", color: "#b91c1c", display: "grid", placeItems: "center", margin: "0 auto 10px" }}>
+                  <PhoneCall size={25} />
                 </div>
+                <h4 style={{ fontSize: "1.1rem", fontWeight: 800, color: "#7f1d1d" }}>Dr. Ahmad Faraz</h4>
+                <p style={{ color: "#6b7280", fontSize: "0.9rem", margin: "4px 0 16px" }}>9005728496</p>
+                <a href="tel:9005728496" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, textDecoration: "none", background: "linear-gradient(135deg, #dc2626, #991b1b)", color: "white", borderRadius: 12, padding: "13px 18px", fontWeight: 800, boxShadow: "0 5px 14px rgba(220,38,38,0.2)" }}>
+                  <PhoneCall size={18} /> Call Dr. Ahmad Faraz
+                </a>
+                <a href={`https://wa.me/919005728496?text=${encodeURIComponent("MOMCARE SOS: Shakila Khatoon needs medical assistance. Please contact us.")}`} target="_blank" rel="noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 8, textDecoration: "none", background: "#16a34a", color: "white", borderRadius: 12, padding: "11px 18px", marginTop: 9, fontWeight: 700 }}>
+                  <Send size={17} /> WhatsApp Dr. Ahmad Faraz
+                </a>
               </div>
-
-              {/* Family WhatsApp Broadcast */}
-              <div>
-                <p style={{ fontSize: "0.8rem", color: "#9ca3af", textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700, marginBottom: 8 }}>🟢 Real WhatsApp SOS Broadcast</p>
-                <div style={{ background: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: 16, padding: "1rem" }}>
-                  <p style={{ fontSize: "0.78rem", color: "#166534", fontWeight: 600 }}>Message preview to broadcast:</p>
-                  <p style={{ fontSize: "0.8rem", color: "#1e3a1e", fontStyle: "italic", marginTop: 4, background: "white", padding: 8, borderRadius: 8, border: "1px solid #cbd5e1" }}>
-                    &quot;MOMCARE SOS ALERT: Shakila Khatoon (Age 52) has critical vitals. Sugar: {latestSugar?.value ?? "N/A"} mg/dL. BP: {latestBp ? `${latestBp.systolic}/${latestBp.diastolic}` : "N/A"} mmHg. Check on her!&quot;
-                  </p>
-
-                  <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
-                    <button 
-                      onClick={() => {
-                        const msg = `MOMCARE SOS ALERT: Shakila Khatoon (Age 52) has critical vitals. Sugar: ${latestSugar?.value ?? "N/A"} mg/dL. BP: ${latestBp ? `${latestBp.systolic}/${latestBp.diastolic}` : "N/A"} mmHg. Check on her!`;
-                        window.open(`https://api.whatsapp.com/send?phone=919919408817&text=${encodeURIComponent(msg)}`, "_blank");
-                        playAlertSiren();
-                      }}
-                      style={{
-                        width: "100%",
-                        background: "linear-gradient(135deg, #25D366, #128C7E)",
-                        color: "white",
-                        border: "none",
-                        borderRadius: 12,
-                        padding: "11px",
-                        fontSize: "0.88rem",
-                        fontWeight: 700,
-                        cursor: "pointer",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: 8,
-                        boxShadow: "0 4px 12px rgba(37, 211, 102, 0.25)"
-                      }}
-                    >
-                      💬 Send WhatsApp SOS to +91 99194 08817
-                    </button>
-
-                    <button 
-                      onClick={() => {
-                        const msg = `MOMCARE SOS ALERT: Shakila Khatoon (Age 52) has critical vitals. Sugar: ${latestSugar?.value ?? "N/A"} mg/dL. BP: ${latestBp ? `${latestBp.systolic}/${latestBp.diastolic}` : "N/A"} mmHg. Check on her!`;
-                        window.open(`https://api.whatsapp.com/send?phone=916386704488&text=${encodeURIComponent(msg)}`, "_blank");
-                        playAlertSiren();
-                      }}
-                      style={{
-                        width: "100%",
-                        background: "linear-gradient(135deg, #25D366, #128C7E)",
-                        color: "white",
-                        border: "none",
-                        borderRadius: 12,
-                        padding: "11px",
-                        fontSize: "0.88rem",
-                        fontWeight: 700,
-                        cursor: "pointer",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: 8,
-                        boxShadow: "0 4px 12px rgba(37, 211, 102, 0.25)"
-                      }}
-                    >
-                      💬 Send WhatsApp SOS to +91 63867 04488
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Immediate Clinical Stabilization Advice */}
-              <div>
-                <p style={{ fontSize: "0.8rem", color: "#9ca3af", textTransform: "uppercase", letterSpacing: 0.5, fontWeight: 700, marginBottom: 6 }}>🩺 In-App Vitals First-Aid Advice</p>
-                <div style={{ background: "#fffbeb", border: "1px solid #fef3c7", borderRadius: 16, padding: "1rem", fontSize: "0.8rem", color: "#713f12", lineHeight: 1.5 }}>
-                  {latestSugar && latestSugar.value < 70 ? (
-                    <ul style={{ margin: 0, paddingLeft: 18 }}>
-                      <li>Give her 15g of fast-acting sugar immediately (1/2 cup fruit juice, 3 spoonfuls of honey, or sugar candy).</li>
-                      <li>Let her rest completely. Do not inject insulin.</li>
-                      <li>Re-test sugar level in exactly 15 minutes.</li>
-                    </ul>
-                  ) : latestBp && (latestBp.systolic >= 180 || latestBp.diastolic >= 120) ? (
-                    <ul style={{ margin: 0, paddingLeft: 18 }}>
-                      <li>Make her sit upright comfortably. Do not let her lie flat.</li>
-                      <li>Avoid panic. Maintain calm silence around her.</li>
-                      <li>Ask her to take slow, deep diaphragmatic breaths.</li>
-                      <li>Administer her prescribed rapid BP medication if instructed by Dr. Verma.</li>
-                    </ul>
-                  ) : (
-                    <ul style={{ margin: 0, paddingLeft: 18 }}>
-                      <li>Ensure she is hydrated with a warm glass of water.</li>
-                      <li>Allow her 15-20 minutes of horizontal rest.</li>
-                      <li>Monitor vitals again to establish if trends stabilize.</li>
-                    </ul>
-                  )}
-                </div>
-              </div>
-
+              <p style={{ color: "#9ca3af", fontSize: "0.74rem", lineHeight: 1.5, marginTop: 14 }}>
+                SOS actions open your phone or WhatsApp app; they do not automatically place a call or send a message. For a life-threatening emergency, contact local emergency services immediately.
+              </p>
             </div>
           </div>
         </div>

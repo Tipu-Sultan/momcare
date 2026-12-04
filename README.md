@@ -34,3 +34,11 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+
+## Recent health-tracker updates
+
+- SpO₂ (%) and oximeter pulse rate (BPM) are recorded within the existing Blood Pressure tab; there is no separate SpO₂ navigation tab.
+- SpO₂ values are validated from 50% to 100% and saved with the BP reading history. Blood pressure can be left blank when recording oximeter-only readings.
+- Insulin Dose History appears first. The My Insulins / insulin-type cards and list are collapsed by default and can be expanded when needed.
+- SOS Emergency Control Panel currently has one configured doctor contact: Dr. Ahmad Faraz (9005728496), with call and WhatsApp actions.

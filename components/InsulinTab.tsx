@@ -66,6 +66,7 @@ export default function InsulinTab() {
   const [loadL, setLoadL] = useState(true);
   const [now,   setNow]   = useState<number>(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [showInsulinDetails, setShowInsulinDetails] = useState(false);
 
   // Type form
   const [showTypeForm, setShowTypeForm] = useState(false);
@@ -204,25 +205,6 @@ export default function InsulinTab() {
 
   return (
     <div>
-      {/* Active summary cards */}
-      {activeTypes.length > 0 && (
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: 12, marginBottom: "1.5rem" }}>
-          {activeTypes.map(t => (
-            <div key={t._id} style={{ background: "white", borderRadius: 16, padding: "1rem 1.2rem", border: `1px solid ${AB}`, boxShadow: "0 2px 12px rgba(124,58,237,0.08)" }}>
-              <div style={{ fontSize: "1.4rem", marginBottom: 4 }}>💉</div>
-              <div style={{ fontFamily: "var(--font-display)", fontSize: "1.05rem", fontWeight: 700, color: ACCENT }}>{t.name}</div>
-              <div style={{ fontSize: "0.88rem", color: "#6b7280", fontWeight: 600, marginTop: 2 }}>{t.units} units</div>
-              <div style={{ marginTop: 6 }}>
-                <span style={{ background: AL, color: ACCENT, padding: "2px 8px", borderRadius: 10, fontSize: "0.75rem", fontWeight: 600 }}>
-                  {timingLabel(t.timing)}
-                </span>
-              </div>
-              {t.notes && <div style={{ fontSize: "0.75rem", color: "#9ca3af", marginTop: 4, fontStyle: "italic" }}>{t.notes}</div>}
-            </div>
-          ))}
-        </div>
-      )}
-
       {/* Action buttons */}
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: "1.5rem", alignItems: "center" }}>
         <button onClick={openAddLog}  style={primaryBtn(ACCENT)}>💉 Log Dose Taken</button>
@@ -259,7 +241,6 @@ export default function InsulinTab() {
           {refreshing ? "Refreshing..." : "Refresh"}
         </button>
       </div>
-
       {/* Log dose form */}
       {showLogForm && (
         <div style={cardSt}>
@@ -339,49 +320,7 @@ export default function InsulinTab() {
           </div>
         </div>
       )}
-
-      {/* Insulin types table */}
-      <div style={tableSt}>
-        <div style={tHead}>
-          <h3 style={{ fontFamily: "var(--font-display)", fontSize: "1.05rem" }}>My Insulins</h3>
-          <span style={{ fontSize: "0.78rem", color: "#9ca3af" }}>{types.length} defined</span>
-        </div>
-        {loadT ? <div style={empty}>Loading...</div>
-          : types.length === 0 ? <div style={empty}><div style={{ fontSize: "2rem", marginBottom: 8 }}>💉</div>No insulins yet.</div>
-          : (
-            <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                <thead>
-                  <tr style={{ background: "#fafafa" }}>
-                    {["Name","Units","Timing","Notes","Status","Actions"].map(h => <th key={h} style={th}>{h}</th>)}
-                  </tr>
-                </thead>
-                <tbody>
-                  {types.map((t, i) => (
-                    <tr key={t._id} style={{ borderTop: "1px solid #f5f5f5", background: i % 2 === 0 ? "white" : "#fafafa" }}>
-                      <td style={{ ...td, fontWeight: 700, color: ACCENT }}>{t.name}</td>
-                      <td style={td}><span style={{ background: AL, color: ACCENT, padding: "2px 10px", borderRadius: 8, fontWeight: 700 }}>{t.units}u</span></td>
-                      <td style={td}><span style={{ fontSize: "0.82rem" }}>{timingLabel(t.timing)}</span></td>
-                      <td style={{ ...td, color: "#6b7280", fontStyle: "italic", fontSize: "0.82rem" }}>{t.notes || "—"}</td>
-                      <td style={td}>
-                        <button onClick={() => handleToggleActive(t._id, t.active)} style={{ padding: "3px 12px", borderRadius: 20, border: "none", cursor: "pointer", fontWeight: 600, fontSize: "0.78rem", background: t.active ? "#dcfce7" : "#f3f4f6", color: t.active ? "#16a34a" : "#9ca3af" }}>
-                          {t.active ? "Active" : "Inactive"}
-                        </button>
-                      </td>
-                      <td style={td}>
-                        <div style={{ display: "flex", gap: 6 }}>
-                          <button onClick={() => openEditType(t)} style={iconBtn("#7c3aed")}>✏️</button>
-                          <button onClick={() => handleDeleteType(t._id)} style={iconBtn("#ef4444")}>🗑️</button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-      </div>
-
+      
       {/* Dose log table */}
       <div style={tableSt}>
         <div style={tHead}>
@@ -442,6 +381,75 @@ export default function InsulinTab() {
             </div>
           )}
       </div>
+
+      <button type="button" onClick={() => setShowInsulinDetails(v => !v)} aria-expanded={showInsulinDetails} style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", padding: "13px 16px", marginBottom: "1rem", background: "white", border: `1px solid ${AB}`, borderRadius: 14, color: ACCENT, fontWeight: 700, cursor: "pointer" }}>
+        <span>💉 My Insulins & Insulin Types ({types.length})</span><span>{showInsulinDetails ? "Hide ▲" : "Show ▼"}</span>
+      </button>
+      {showInsulinDetails && <>
+      {/* Active insulin cards are hidden by default */}
+      {activeTypes.length > 0 && (
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: 12, marginBottom: "1.5rem" }}>
+          {activeTypes.map(t => (
+            <div key={t._id} style={{ background: "white", borderRadius: 16, padding: "1rem 1.2rem", border: `1px solid ${AB}`, boxShadow: "0 2px 12px rgba(124,58,237,0.08)" }}>
+              <div style={{ fontSize: "1.4rem", marginBottom: 4 }}>💉</div>
+              <div style={{ fontFamily: "var(--font-display)", fontSize: "1.05rem", fontWeight: 700, color: ACCENT }}>{t.name}</div>
+              <div style={{ fontSize: "0.88rem", color: "#6b7280", fontWeight: 600, marginTop: 2 }}>{t.units} units</div>
+              <div style={{ marginTop: 6 }}>
+                <span style={{ background: AL, color: ACCENT, padding: "2px 8px", borderRadius: 10, fontSize: "0.75rem", fontWeight: 600 }}>
+                  {timingLabel(t.timing)}
+                </span>
+              </div>
+              {t.notes && <div style={{ fontSize: "0.75rem", color: "#9ca3af", marginTop: 4, fontStyle: "italic" }}>{t.notes}</div>}
+            </div>
+          ))}
+        </div>
+      )}
+
+      </>}
+
+      {showInsulinDetails && (
+      <div style={tableSt}>
+        <div style={tHead}>
+          <h3 style={{ fontFamily: "var(--font-display)", fontSize: "1.05rem" }}>My Insulins</h3>
+          <span style={{ fontSize: "0.78rem", color: "#9ca3af" }}>{types.length} defined</span>
+        </div>
+        {loadT ? <div style={empty}>Loading...</div>
+          : types.length === 0 ? <div style={empty}><div style={{ fontSize: "2rem", marginBottom: 8 }}>💉</div>No insulins yet.</div>
+          : (
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                <thead>
+                  <tr style={{ background: "#fafafa" }}>
+                    {["Name","Units","Timing","Notes","Status","Actions"].map(h => <th key={h} style={th}>{h}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {types.map((t, i) => (
+                    <tr key={t._id} style={{ borderTop: "1px solid #f5f5f5", background: i % 2 === 0 ? "white" : "#fafafa" }}>
+                      <td style={{ ...td, fontWeight: 700, color: ACCENT }}>{t.name}</td>
+                      <td style={td}><span style={{ background: AL, color: ACCENT, padding: "2px 10px", borderRadius: 8, fontWeight: 700 }}>{t.units}u</span></td>
+                      <td style={td}><span style={{ fontSize: "0.82rem" }}>{timingLabel(t.timing)}</span></td>
+                      <td style={{ ...td, color: "#6b7280", fontStyle: "italic", fontSize: "0.82rem" }}>{t.notes || "—"}</td>
+                      <td style={td}>
+                        <button onClick={() => handleToggleActive(t._id, t.active)} style={{ padding: "3px 12px", borderRadius: 20, border: "none", cursor: "pointer", fontWeight: 600, fontSize: "0.78rem", background: t.active ? "#dcfce7" : "#f3f4f6", color: t.active ? "#16a34a" : "#9ca3af" }}>
+                          {t.active ? "Active" : "Inactive"}
+                        </button>
+                      </td>
+                      <td style={td}>
+                        <div style={{ display: "flex", gap: 6 }}>
+                          <button onClick={() => openEditType(t)} style={iconBtn("#7c3aed")}>✏️</button>
+                          <button onClick={() => handleDeleteType(t._id)} style={iconBtn("#ef4444")}>🗑️</button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+      </div>
+      )}
+
     </div>
   );
 }

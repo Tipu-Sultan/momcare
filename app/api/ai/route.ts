@@ -41,7 +41,8 @@ function formatSugar(readings: any[]) {
 function formatBP(readings: any[]) {
   return readings.slice(0, 5).map(r => ({
     date: new Date(r.measuredAt).toLocaleString("en-IN"),
-    bp: `${r.systolic}/${r.diastolic} mmHg`,
+    bp: Number(r.systolic) > 0 && Number(r.diastolic) > 0 ? `${r.systolic}/${r.diastolic} mmHg` : null,
+    spo2: r.spo2 != null ? `${r.spo2}%` : null,
     pulse: r.pulse ? `${r.pulse} bpm` : null,
     note: r.note || "",
   }));
@@ -196,7 +197,8 @@ export async function POST(req: NextRequest) {
           ? Math.round(sugarReadings.reduce((s: number, r: any) => s + (r.value || 0), 0) / sugarReadings.length)
           : null,
         latestSugar: sugarReadings[0]?.value ?? null,
-        latestBP: bpReadings[0] ? `${bpReadings[0].systolic}/${bpReadings[0].diastolic} mmHg` : null,
+        latestBP: bpReadings[0] && Number(bpReadings[0].systolic) > 0 && Number(bpReadings[0].diastolic) > 0 ? `${bpReadings[0].systolic}/${bpReadings[0].diastolic} mmHg` : null,
+        latestSpO2: bpReadings[0]?.spo2 ?? null,
         latestPulse: bpReadings[0]?.pulse ?? null,
         latestTSH: thyroidReadings[0]?.tsh ?? null,
         totalWaterTodayMl: waterLogs.reduce((acc: number, item: any) => acc + (item.amount || 0), 0),
@@ -228,7 +230,7 @@ export async function POST(req: NextRequest) {
     // Make Groq API Request using Llama 3.3 70B
     const groq = getGroq();
     const chatCompletion = await groq.chat.completions.create({
-      model: "llama-3.3-70b-versatile",
+      model: "openai/gpt-oss-120b",
       response_format: { type: "json_object" },
       messages: [
         {

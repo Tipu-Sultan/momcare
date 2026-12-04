@@ -20,6 +20,7 @@ export interface BPReadingType {
   systolic: number;
   diastolic: number;
   pulse?: number;
+  spo2?: number | null;
   note?: string;
   measuredAt: Date;
   createdAt?: Date;
